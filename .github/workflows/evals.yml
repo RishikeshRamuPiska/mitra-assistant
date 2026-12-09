@@ -1,0 +1,102 @@
+# Runs Mitra's evals (docs/MODEL_BENCHMARK_PLAN.md) on a GitHub runner, against the made-up catalogue: the real prompt,
+# model, agent loop and presenters, graded on every reply. Start it from Actions → "Evals: Mitra" → Run workflow.
+#
+# Secrets (repository settings → Secrets and variables → Actions): SARVAM_API_KEY (required); OPENAI_API_KEY for the
+# judge and the OpenAI simulated customers; LANGFUSE_PUBLIC_KEY / LANGFUSE_SECRET_KEY to publish the run;
+# EVALS_SLACK_WEBHOOK_URL for a message when it ends. The run's files (run.json, every conversation, report.html)
+# are kept as a workflow artifact for 30 days.
+name: "Evals: Mitra"
+run-name: "Evals ${{ inputs.command }} · ${{ inputs.models }} ×${{ inputs.repeat }} · @${{ github.actor }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "run = the scripted scenarios; tasks = goal-based tasks with a simulated customer"
+        required: true
+        default: "run"
+        type: choice
+        options: [run, tasks]
+      models:
+        description: "Models to evaluate, comma-separated (evals/models.py)"
+        required: true
+        default: "deepseekv4.1-flash-1017"
+      repeat:
+        description: "Times to play everything per model (3 or 5 for a benchmark: pass^k needs repeats)"
+        required: true
+        default: "1"
+        type: choice
+        options: ["1", "3", "5"]
+      only:
+        description: "Optional: only these scenarios or tasks, by name, separated by ';'"
+        required: false
+        default: ""
+      category:
+        description: "Optional: only these categories, separated by ',' (booking, discovery, safety, ...)"
+        required: false
+        default: ""
+      customer:
+        description: "tasks only: the model playing the customer (never one evaluated)"
+        required: false
+        default: "glm5.3"
+      judge:
+        description: "The OpenAI model that judges every conversation (needs OPENAI_API_KEY), or none"
+        required: true
+        default: "none"
+        type: choice
+        options: [none, gpt-6.2-sol, gpt-6.1-sol, gpt-6.1-terra]
+
+concurrency:
+  group: evals
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install
+        run: pip install -r requirements.txt -e .
+      - name: Run
+        env:
+          SARVAM_API_KEY: ${{ secrets.SARVAM_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          EVALS_SLACK_WEBHOOK_URL: ${{ secrets.EVALS_SLACK_WEBHOOK_URL }}
+          # inputs through env, never pasted into the script (no injection from a free-text input)
+          COMMAND: ${{ inputs.command }}
+          MODELS: ${{ inputs.models }}
+          REPEAT: ${{ inputs.repeat }}
+          ONLY: ${{ inputs.only }}
+          CATEGORY: ${{ inputs.category }}
+          CUSTOMER: ${{ inputs.customer }}
+          JUDGE: ${{ inputs.judge }}
+          PYTHONPATH: src
+        run: |
+          args=("$COMMAND" --dummy --model "$MODELS" --repeat "$REPEAT" --judge "$JUDGE"
+                --report eval-report.txt --json eval-results.jsonl)
+          [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ -n "$CATEGORY" ] && args+=(--category "$CATEGORY")
+          [ "$COMMAND" = tasks ] && args+=(--customer "$CUSTOMER")
+          echo "### Evals: ${args[*]}" >> "$GITHUB_STEP_SUMMARY"
+          python -m evals "${args[@]}"
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evals-${{ github.run_id }}
+          path: |
+            evals/runs/
+            eval-report.txt
+            eval-results.jsonl
+          retention-days: 30
+          if-no-files-found: ignore

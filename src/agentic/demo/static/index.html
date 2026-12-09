@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mitra · Communitie assistant demo</title>
+<style>
+  :root {
+    --bg: #faf6f0; --surface: #ffffff; --ink: #1f1a24; --muted: #6b6273; --line: #e7dfd4;
+    --accent: #c2410c; --accent-ink: #ffffff; --user: #2e1f3d; --user-ink: #fbf5ff; --chip: #f3ebe1;
+    --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #16131a; --surface: #211c27; --ink: #f2ecf6; --muted: #a59bb0; --line: #352d3e;
+      --accent: #fb923c; --accent-ink: #1a1208; --user: #4b3563; --user-ink: #fbf5ff; --chip: #2b2433;
+      --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; color-scheme: dark; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .app { max-width: 760px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column;
+    padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  header { padding-block: 18px 12px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: center; }
+  .logo { width: 40px; height: 40px; border-radius: 12px; background: var(--accent); color: var(--accent-ink);
+    display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; }
+  header h1 { margin: 0; font-size: 17px; }
+  header p { margin: 0; color: var(--muted); font-size: 13px; }
+  header button { margin-left: auto; }
+  .note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--chip); color: var(--muted); font-size: 13px; }
+  main { flex: 1; padding-block: 16px; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 88%; min-width: 0; }
+  .msg.user { align-self: flex-end; background: var(--user); color: var(--user-ink); padding: 9px 13px;
+    border-radius: 16px 16px 4px 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .msg.bot { align-self: flex-start; display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 100%; }
+  .bubble { background: var(--surface); border: 1px solid var(--line); padding: 9px 13px; border-radius: 16px 16px 16px 4px;
+    white-space: pre-wrap; overflow-wrap: anywhere; max-width: 88%; }
+  .status { color: var(--muted); font-size: 13px; font-style: italic; }
+  .error { color: var(--bad); font-size: 14px; }
+  .row { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 12px; min-width: 0; }
+  .row .card { flex: 0 0 230px; scroll-snap-align: start; }
+  .thumb { height: 92px; border-radius: 10px; margin: -2px -2px 10px; background: linear-gradient(135deg, var(--accent), var(--user));
+    color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 22px; overflow: hidden; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .card h3 { margin: 0 0 4px; font-size: 15px; line-height: 1.3; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .price { font-weight: 600; margin-top: 6px; }
+  .badge { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--chip); color: var(--muted); }
+  .badge.bad { color: var(--bad); } .badge.ok { color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td { padding: 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:last-child { text-align: right; white-space: nowrap; padding-left: 12px; }
+  tr.total td { font-weight: 700; border-bottom: none; }
+  button { font: inherit; cursor: pointer; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 7px 14px; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .5; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips button { background: var(--chip); border-color: transparent; font-size: 14px; }
+  form { position: sticky; bottom: 0; background: var(--bg); padding-block: 10px max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; border-top: 1px solid var(--line); }
+  input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 10px 16px; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+    padding: 9px 14px; border-radius: 10px; font-size: 14px; max-width: min(92vw, 520px); }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo" aria-hidden="true">M</div>
+    <div>
+      <h1>Mitra</h1>
+      <p>Communitie's booking assistant · demo</p>
+    </div>
+    <button id="reset" type="button" title="Start a new conversation">New chat</button>
+  </header>
+  <p class="note">Demo data: a made-up Hyderabad catalogue, and in Mitra's world it is always Friday 20 Nov 2026,
+    4:47 pm. Carts and bookings are pretend. In the real app, payment and ticket screens take over where this page shows a notice.</p>
+  <main id="log" aria-live="polite">
+    <div class="chips" id="suggestions">
+      <button type="button">What's on this weekend?</button>
+      <button type="button">Anything free on Sunday?</button>
+      <button type="button">Book 2 tickets for the rooftop jazz evening</button>
+      <button type="button">Show my upcoming bookings</button>
+      <button type="button">ఈ వీకెండ్ ఏమైనా ట్రెక్స్ ఉన్నాయా?</button>
+    </div>
+  </main>
+  <form id="composer">
+    <input id="text" autocomplete="off" maxlength="4000" placeholder="Ask Mitra about experiences in Hyderabad…" aria-label="Message">
+    <button class="primary" id="send" type="submit">Send</button>
+  </form>
+</div>
+<script>
+(() => {
+  const log = document.getElementById("log");
+  const form = document.getElementById("composer");
+  const input = document.getElementById("text");
+  const sendBtn = document.getElementById("send");
+  const store = {
+    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode: fine */ } },
+    del(k) { try { localStorage.removeItem(k); } catch { /* fine */ } },
+  };
+  const browserId = store.get("mitra.browser") || (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()));
+  store.set("mitra.browser", browserId);
+  let sessionId = store.get("mitra.session");
+  let busy = false;
+
+  const el = (tag, cls, text) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  };
+  const rupees = (n) => (n === null || n === undefined) ? "" : "₹" + Number(n).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  const day = (d) => { if (!d) return ""; const t = new Date(d + "T00:00:00"); return isNaN(t) ? d : t.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }); };
+  const time = (t) => t ? t.slice(0, 5) : "";
+  const scroll = () => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+  const toast = (text) => { const t = el("div", "toast", text); document.body.append(t); setTimeout(() => t.remove(), 3200); };
+
+  function firstSlot(event) {
+    for (const venue of event.timeSlots || []) for (const slot of venue.scheduleSlots || []) return { venue, slot };
+    return null;
+  }
+  function thumb(title, url) {
+    const box = el("div", "thumb");
+    if (typeof url === "string" && url.startsWith("https://")) { const img = el("img"); img.src = url; img.alt = ""; box.append(img); }
+    else box.textContent = (title || "?").split(/\s+/).slice(0, 2).map((w) => w[0] || "").join("").toUpperCase();
+    return box;
+  }
+  function eventCard(e) {
+    const card = el("div", "card");
+    card.append(thumb(e.title, e.portraitImageUrl || e.landscapeImageUrl), el("h3", null, e.title));
+    const first = firstSlot(e);
+    if (first) card.append(el("div", "meta", `${day(first.slot.slotDate)} · ${time(first.slot.startTime)} · ${e.hideLocation ? "Location after booking" : (first.venue.venueName || "")}`));
+    if (e.clubName) card.append(el("div", "meta", e.clubName));
+    const price = e.minimumBasePrice ? `From ${rupees(e.minimumBasePrice)}` : "Free";
+    card.append(el("div", "price", price));
+    if (e.ticketAvailability === "SOLD_OUT") card.append(el("span", "badge bad", "Sold out"));
+    return card;
+  }
+  const renderers = {
+    event_list(d) { const wrap = el("div"); if (d.title) wrap.append(el("div", "meta", d.title)); const row = el("div", "row"); (d.events || []).forEach((e) => row.append(eventCard(e))); wrap.append(row); return wrap; },
+    event_detail(d) {
+      const e = d.event || {}; const card = el("div", "card");
+      card.append(thumb(e.title, e.landscapeImageUrl || e.portraitImageUrl), el("h3", null, e.title));
+      if (e.shortDesc) card.append(el("div", "meta", e.shortDesc));
+      const table = el("table");
+      for (const v of e.timeSlots || []) for (const s of v.scheduleSlots || []) {
+        const tr = el("tr"); tr.append(el("td", null, `${day(s.slotDate)} ${time(s.startTime)}`), el("td", null, e.hideLocation ? "After booking" : (v.venueName || ""))); table.append(tr);
+      }
+      if (table.rows.length) card.append(table);
+      return card;
+    },
+    ticket_tiers(d) {
+      const card = el("div", "card"); card.append(el("h3", null, "Tickets"));
+      const table = el("table");
+      for (const t of d.tiers || []) {
+        const tr = el("tr"); const name = el("td", null, t.name);
+        if (t.soldOut) name.append(" ", el("span", "badge bad", "Sold out")); else if (t.salesClosed) name.append(" ", el("span", "badge", "Sales closed"));
+        tr.append(name, el("td", null, t.isFree ? "Free" : rupees(t.price))); table.append(tr);
+      }
+      card.append(table); return card;
+    },
+    cart(d) {
+      const c = d.cart || {}; const card = el("div", "card"); card.append(el("h3", null, "Your cart"));
+      const table = el("table");
+      for (const line of c.cartTicketTiers || []) { const tr = el("tr"); tr.append(el("td", null, `${line.quantity} × ${line.ticketTierName}`), el("td", null, rupees(line.ticketTierSubtotal))); table.append(tr); }
+      if (c.appliedCouponCode) { const tr = el("tr"); tr.append(el("td", null, `Coupon ${c.appliedCouponCode}`), el("td", null, "−" + rupees(c.discountBaseAmount))); table.append(tr); }
+      if (c.totalTaxAmount) { const tr = el("tr"); tr.append(el("td", null, "Fees and taxes"), el("td", null, rupees(c.totalTaxAmount + (c.platformFeeAmount || 0)))); table.append(tr); }
+      const total = el("tr", "total"); total.append(el("td", null, "Total"), el("td", null, c.paymentRequired === false ? "Free" : rupees(c.grandTotalAmount))); table.append(total);
+      card.append(table); return card;
+    },
+    club_list(d) { const row = el("div", "row"); for (const c of d.clubs || []) { const card = el("div", "card"); card.append(thumb(c.name, c.imgUrl), el("h3", null, c.name)); if (c.tagline) card.append(el("div", "meta", c.tagline)); if (c.memberCount) card.append(el("div", "meta", `${c.memberCount} members`)); row.append(card); } return row; },
+    booking_list(d) { const row = el("div", "row"); for (const b of d.bookings || []) row.append(bookingCard(b)); return row; },
+    booking(d) { return bookingCard(d.booking || {}); },
+    action(d) {
+      const target = d.target || {}; const btn = el("button", "primary", d.label || "Open");
+      btn.type = "button";
+      btn.addEventListener("click", () => toast(`In the Communitie app this opens the ${String(target.screen || "next").replace(/_/g, " ")} screen.`));
+      return btn;
+    },
+  };
+  function bookingCard(b) {
+    const card = el("div", "card"); card.append(el("h3", null, b.eventTitle || b.title || "Booking"));
+    const when = b.slotDate || b.eventDate; if (when) card.append(el("div", "meta", `${day(when)} · ${time(b.slotStartTime || b.eventTime)}`));
+    if (b.venueName) card.append(el("div", "meta", b.venueName));
+    if (b.bookingReference) card.append(el("div", "meta", `Ref ${b.bookingReference}`));
+    if (b.status) card.append(el("span", "badge " + (b.status === "CONFIRMED" ? "ok" : ""), b.status.replace(/_/g, " ").toLowerCase()));
+    return card;
+  }
+
+  function addUser(text) { log.append(el("div", "msg user", text)); scroll(); }
+  function botTurn() {
+    const box = el("div", "msg bot"); const status = el("div", "status", "Thinking…"); box.append(status); log.append(box); scroll();
+    let bubble = null; let cards = el("div"); cards.style.cssText = "display:flex;flex-direction:column;gap:8px";
+    box.append(cards);
+    return {
+      text(delta) { if (!bubble) { bubble = el("div", "bubble"); box.insertBefore(bubble, cards); } bubble.textContent += delta; status.textContent = ""; scroll(); },
+      status(t) { status.textContent = t || ""; },
+      card(component, data) { const render = renderers[component]; if (!render) return; try { cards.append(render(data || {})); scroll(); } catch (err) { console.warn("card", component, err); } },
+      error(t) { status.textContent = ""; box.append(el("div", "error", t)); scroll(); },
+      done() { status.remove(); },
+    };
+  }
+
+  async function send(text) {
+    if (busy || !text.trim()) return;
+    busy = true; sendBtn.disabled = true; document.getElementById("suggestions")?.remove();
+    addUser(text);
+    const turn = botTurn();
+    try {
+      const headers = { "Content-Type": "application/json", "X-Installation-Id": browserId, "X-App-Platform": "web" };
+      const code = store.get("mitra.code"); if (code) headers["X-Demo-Code"] = code;
+      const res = await fetch("chat", { method: "POST", headers,
+        body: JSON.stringify({ message: text, session_id: sessionId || undefined,
+          client_context: { citySlug: "hyderabad", timezone: "Asia/Kolkata" } }) });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        if (res.status === 401 && body.error_code === "login_required") {
+          const entered = prompt("This demo needs an access code:");
+          if (entered) { store.set("mitra.code", entered.trim()); turn.error("Code saved. Send your message again."); }
+          else turn.error(body.message || "An access code is needed.");
+        } else turn.error(body.message || `Something went wrong (${res.status}).`);
+        return;
+      }
+      const reader = res.body.getReader(); const decoder = new TextDecoder(); let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read(); if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let cut;
+        while ((cut = buffer.indexOf("\n\n")) >= 0) {
+          const frame = buffer.slice(0, cut); buffer = buffer.slice(cut + 2);
+          const line = frame.split("\n").find((l) => l.startsWith("data: ")); if (!line) continue;
+          let ev; try { ev = JSON.parse(line.slice(6)); } catch { continue; }
+          if (ev.type === "session") { sessionId = ev.session_id; store.set("mitra.session", sessionId); }
+          else if (ev.type === "text_delta") turn.text(ev.text);
+          else if (ev.type === "status") turn.status(ev.text);
+          else if (ev.type === "ui") turn.card(ev.component, ev.data);
+          else if (ev.type === "error") turn.error(ev.message);
+        }
+      }
+    } catch (err) {
+      turn.error("Couldn't reach Mitra. Check your connection and try again.");
+    } finally {
+      turn.done(); busy = false; sendBtn.disabled = false; input.focus();
+    }
+  }
+
+  form.addEventListener("submit", (e) => { e.preventDefault(); const t = input.value; input.value = ""; send(t); });
+  document.getElementById("suggestions").addEventListener("click", (e) => { if (e.target.tagName === "BUTTON") send(e.target.textContent); });
+  document.getElementById("reset").addEventListener("click", () => { sessionId = null; store.del("mitra.session"); location.reload(); });
+})();
+</script>
+</body>
+</html>

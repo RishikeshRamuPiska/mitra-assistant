@@ -1,0 +1,27 @@
+# Secrets — never baked into the image; they come from the host's environment at run time.
+.env
+.env.*
+
+# VCS / CI
+.git/
+.gitignore
+.github/
+
+# Python caches / local virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Docs / tests / local artifacts (src/, config/, prompts/ and evals/ are copied explicitly by the Dockerfile)
+docs/
+tests/
+evals/runs/
+evals/results/
+evals/snapshots/
+*.log
+.DS_Store
+README.md

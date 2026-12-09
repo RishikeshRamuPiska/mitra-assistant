@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+
+# Packaging / test / type caches
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Misc
+.DS_Store
+*.log
+
+# Evals: catalogue snapshots and run results (kept out of git). A run's record lives in Langfuse;
+# evals/runs/ is its local copy (the GitHub workflow keeps it as an artifact).
+evals/snapshots/
+evals/results/
+evals/runs/

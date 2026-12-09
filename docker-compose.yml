@@ -1,0 +1,15 @@
+# Local run with Redis, like a multi-instance deploy:  cp .env.example .env  (set SARVAM_API_KEY), then
+#   docker compose up --build    ->  http://localhost:8000  (the demo page)
+services:
+  mitra:
+    build: .
+    env_file: .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]

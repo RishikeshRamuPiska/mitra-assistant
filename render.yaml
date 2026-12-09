@@ -1,0 +1,23 @@
+# Render Blueprint: the hosted demo, one free web service built from the Dockerfile.
+# New → Blueprint → this repo. Render asks for the `sync: false` values; they live only in Render.
+# Deploys are started by .github/workflows/ci-cd.yml after the tests pass (Render's deploy hook), not on every push.
+services:
+  - type: web
+    name: mitra
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /healthz
+    autoDeploy: false
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: DEMO_ACCESS_CODE   # optional: the demo page asks for it; leave blank for an open demo
+        sync: false
+      - key: LANGFUSE_PUBLIC_KEY   # optional: traces to Langfuse
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_BASE_URL
+        value: https://cloud.langfuse.com
